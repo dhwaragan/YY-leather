@@ -9,8 +9,8 @@
   SUPABASE_URL = "https://qkxnktzmqatgdxoawryr.supabase.co"
   SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFreG5rdHptcWF0Z2R4b2F3cnlyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3MTk3NjAsImV4cCI6MjExMDI5NTc2MH0.J-1WnJ7fKZ_BocO9YVr1dzxxzVvEkYluEGMfXKkq9_U"
   SUPABASE_SERVICE_ROLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFreG5rdHptcWF0Z2R4b2F3cnlyIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NDcxOTc2MCwiZXhwIjoyMTEwMjk1NzYwfQ.QYavOkZBXOIcpCXPT0CvTypl3i-7wuZ7U7GLpTnmo2s"
-  VITE_RAZORPAY_KEY_ID = "rzp_live_TFnYWaFof1ynO6"
-  RAZORPAY_KEY_SECRET = "P2ba701WLFrmPQM4XA1pk1q6"
+  VITE_RAZORPAY_KEY_ID = "rzp_live_U6rtkxih3lO75e"
+  RAZORPAY_KEY_SECRET = "8Dj92ooc1P7tEE5AYmEwYjP4"
   VITE_ADMIN_PASSWORD = "YYLeathers@SecureAdmin2026!"
   VITE_ADMIN_EMAILS = "dhwaragandhwaragan9@gmail.com,Yomeyom786@gmail.com,stanislauscbe@gmail.com,dhwaraganwebsite@gmail.com"
 
