@@ -244,6 +244,8 @@ export const AdminPanel: React.FC = () => {
   const [maintMsgInput, setMaintMsgInput] = useState("We're currently updating our store. Please check back soon.");
   const [maintFeedback, setMaintFeedback] = useState('');
 
+  const [orderSearchQuery, setOrderSearchQuery] = useState('');
+  const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
   const [rejectModalOrder, setRejectModalOrder] = useState<Order | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [testOrderCreating, setTestOrderCreating] = useState(false);
@@ -408,7 +410,7 @@ export const AdminPanel: React.FC = () => {
           const t = new Date(o.created_at).getTime();
           return t >= hourStart && t < hourEnd;
         });
-        revenueData.push(matchingOrders.filter(o => o.status === 'Delivered').reduce((acc, o) => acc + o.total, 0));
+        revenueData.push(matchingOrders.filter(o => o.status !== 'Cancelled' && o.status !== 'Rejected').reduce((acc, o) => acc + (Number(o.total) || 0), 0));
       }
     } else if (chartTimeframe === '1W') {
       for (let i = 6; i >= 0; i--) {
@@ -420,7 +422,7 @@ export const AdminPanel: React.FC = () => {
           const t = new Date(o.created_at).getTime();
           return t >= dayStart && t < dayEnd;
         });
-        revenueData.push(matchingOrders.filter(o => o.status === 'Delivered').reduce((acc, o) => acc + o.total, 0));
+        revenueData.push(matchingOrders.filter(o => o.status !== 'Cancelled' && o.status !== 'Rejected').reduce((acc, o) => acc + (Number(o.total) || 0), 0));
       }
     } else {
       for (let i = 29; i >= 0; i--) {
@@ -432,7 +434,7 @@ export const AdminPanel: React.FC = () => {
           const t = new Date(o.created_at).getTime();
           return t >= dayStart && t < dayEnd;
         });
-        revenueData.push(matchingOrders.filter(o => o.status === 'Delivered').reduce((acc, o) => acc + o.total, 0));
+        revenueData.push(matchingOrders.filter(o => o.status !== 'Cancelled' && o.status !== 'Rejected').reduce((acc, o) => acc + (Number(o.total) || 0), 0));
       }
     }
 
@@ -1167,6 +1169,8 @@ export const AdminPanel: React.FC = () => {
       console.warn('Failed to save rejection to local API', e);
     }
     
+    const rejectedId = rejectModalOrder.id;
+    setOrders(prev => prev.map(o => o.id === rejectedId ? { ...o, status: 'Cancelled', rejection_comment: reason } : o));
     setRejectModalOrder(null);
     setRejectReason('');
     await refreshAllData(true);
@@ -1367,12 +1371,25 @@ export const AdminPanel: React.FC = () => {
     await updateContentBlock('about', { title: blockTitle, tagline: blockTagline, mission: blockMission, paragraphs: aboutData.paragraphs || ['', ''] });
   };
 
-  const calculatedRevenue = orders.filter(o => o.status === 'Delivered').reduce((a, o) => a + o.total, 0);
+  const calculatedRevenue = orders
+    .filter(o => o.status !== 'Cancelled' && o.status !== 'Rejected')
+    .reduce((a, o) => a + (Number(o.total) || 0), 0);
   const pendingOrdersCount = orders.filter(o => o.status === 'Ordered').length;
   const processingOrdersCount = orders.filter(o => o.status === 'Confirmed' || o.status === 'Dispatched').length;
-  const filteredOrders = orderFilter === 'Archived'
+  const baseFilteredOrders = orderFilter === 'Archived'
     ? archivedOrders
     : orders.filter(o => orderFilter === 'All' ? true : o.status === orderFilter);
+  const filteredOrders = orderSearchQuery.trim()
+    ? baseFilteredOrders.filter(o => {
+        const q = orderSearchQuery.trim().toLowerCase();
+        return (
+          (o.customer_name || '').toLowerCase().includes(q) ||
+          (o.id || '').toLowerCase().includes(q) ||
+          (o.customer_email || '').toLowerCase().includes(q) ||
+          (o.phone || '').toLowerCase().includes(q)
+        );
+      })
+    : baseFilteredOrders;
 
   // Get admin first name for greeting
   const adminFirstName = (user as any)?.name?.split(' ')[0] || 'Admin';
@@ -1852,39 +1869,65 @@ export const AdminPanel: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {products.map((p) => (
-                      <div key={p.id} className="flex gap-4 p-4 border rounded-xl bg-white hover:border-gold/45 transition-colors">
-                        <img src={p.images[0] || undefined} alt="" className="w-16 h-20 object-cover rounded bg-neutral-50 border" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                        <div className="flex-1 min-w-0">
-                          <span className="text-[9px] uppercase tracking-wider font-bold text-gold bg-gold/10 px-1.5 py-0.5 rounded">{p.category}</span>
-                          <h4 className="font-serif text-sm font-bold text-neutral-800 truncate mt-1">{p.name}</h4>
-                          <p className="text-xs font-bold text-leather mt-1">
-                            {(p as any).mrp && (p as any).mrp > p.price ? (
-                              <><span className="text-[12px] text-neutral-400 line-through mr-2">₹{(p as any).mrp.toLocaleString('en-IN')}</span>₹{p.price.toLocaleString('en-IN')}</>
-                            ) : (
-                              <>₹{p.price.toLocaleString('en-IN')}</>
-                            )}
-                          </p>
-                          <p className="text-[10px] text-neutral-500 mt-1">Weight: {Number(p.weight_kg ?? 1).toFixed(1)} kg</p>
-                          <div className="flex gap-1.5 mt-2">
-                            {p.is_new_arrival && <span className="text-[8px] bg-neutral-100 text-neutral-600 px-1 py-0.5 rounded">NEW ARRIVAL</span>}
-                            {p.is_best_seller && <span className="text-[8px] bg-leather text-gold-light px-1 py-0.5 rounded font-bold">BEST SELLER</span>}
-                            {!p.is_published && <span className="text-[8px] bg-red-100 text-red-600 px-1 py-0.5 rounded font-bold">DRAFT</span>}
+                  {products.length === 0 ? (
+                    <p className="text-xs text-neutral-400 text-center py-12">No products yet. Add your first pair!</p>
+                  ) : (
+                    <div className="space-y-8">
+                      {Object.entries(
+                        products.reduce((acc: Record<string, Product[]>, p) => {
+                          const cat = (p.category || 'Uncategorized').toUpperCase();
+                          if (!acc[cat]) acc[cat] = [];
+                          acc[cat].push(p);
+                          return acc;
+                        }, {})
+                      )
+                        .sort(([a], [b]) => a.localeCompare(b))
+                        .map(([categoryName, categoryProducts]) => (
+                          <div key={categoryName} className="space-y-3">
+                            <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
+                              <h4 className="font-serif text-base font-bold text-leather-dark tracking-wide flex items-center gap-2">
+                                <span>{categoryName}</span>
+                                <span className="text-[10px] font-sans font-bold bg-gold/15 text-gold-dark px-2 py-0.5 rounded-full">
+                                  {categoryProducts.length}
+                                </span>
+                              </h4>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {categoryProducts.map((p) => (
+                                <div key={p.id} className="flex gap-4 p-4 border rounded-xl bg-white hover:border-gold/45 transition-colors">
+                                  <img src={p.images[0] || undefined} alt="" className="w-16 h-20 object-cover rounded bg-neutral-50 border" onError={(e) => (e.currentTarget.style.display = 'none')} />
+                                  <div className="flex-1 min-w-0">
+                                    <span className="text-[9px] uppercase tracking-wider font-bold text-gold bg-gold/10 px-1.5 py-0.5 rounded">{p.category}</span>
+                                    <h4 className="font-serif text-sm font-bold text-neutral-800 truncate mt-1">{p.name}</h4>
+                                    <p className="text-xs font-bold text-leather mt-1">
+                                      {(p as any).mrp && (p as any).mrp > p.price ? (
+                                        <><span className="text-[12px] text-neutral-400 line-through mr-2">₹{(p as any).mrp.toLocaleString('en-IN')}</span>₹{p.price.toLocaleString('en-IN')}</>
+                                      ) : (
+                                        <>₹{p.price.toLocaleString('en-IN')}</>
+                                      )}
+                                    </p>
+                                    <p className="text-[10px] text-neutral-500 mt-1">Weight: {Number(p.weight_kg ?? 1).toFixed(1)} kg</p>
+                                    <div className="flex gap-1.5 mt-2">
+                                      {p.is_new_arrival && <span className="text-[8px] bg-neutral-100 text-neutral-600 px-1 py-0.5 rounded">NEW ARRIVAL</span>}
+                                      {p.is_best_seller && <span className="text-[8px] bg-leather text-gold-light px-1 py-0.5 rounded font-bold">BEST SELLER</span>}
+                                      {!p.is_published && <span className="text-[8px] bg-red-100 text-red-600 px-1 py-0.5 rounded font-bold">DRAFT</span>}
+                                    </div>
+                                  </div>
+                                  <div className="flex flex-col justify-between items-end">
+                                    <button onClick={() => handleOpenEditProduct(p)} className="bg-neutral-50 hover:bg-neutral-100 border p-1.5 rounded cursor-pointer transition-colors">
+                                      <Edit2 className="w-3.5 h-3.5 text-neutral-600" />
+                                    </button>
+                                    <button onClick={() => { setDeleteConfirmId(p.id); setDeleteConfirmType('product'); }} className="bg-red-50 hover:bg-red-100 border border-red-200 p-1.5 rounded cursor-pointer transition-colors">
+                                      <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                        <div className="flex flex-col justify-between items-end">
-                          <button onClick={() => handleOpenEditProduct(p)} className="bg-neutral-50 hover:bg-neutral-100 border p-1.5 rounded cursor-pointer transition-colors">
-                            <Edit2 className="w-3.5 h-3.5 text-neutral-600" />
-                          </button>
-                          <button onClick={() => { setDeleteConfirmId(p.id); setDeleteConfirmType('product'); }} className="bg-red-50 hover:bg-red-100 border border-red-200 p-1.5 rounded cursor-pointer transition-colors">
-                            <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {products.length === 0 && <p className="text-xs text-neutral-400 text-center py-12 col-span-2">No products yet. Add your first pair!</p>}
-                  </div>
+                        ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1895,7 +1938,14 @@ export const AdminPanel: React.FC = () => {
                       <h3 className="font-serif text-xl font-bold text-neutral-800">Order Dispatch Center</h3>
                       <p className="text-xs text-neutral-400">Validate payments and step up delivery sequences.</p>
                     </div>
-                    <div className="flex items-center gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+                      <input
+                        type="text"
+                        value={orderSearchQuery}
+                        onChange={(e) => setOrderSearchQuery(e.target.value)}
+                        placeholder="Search by customer name..."
+                        className="border p-1.5 px-3 rounded bg-white text-neutral-700 focus:outline-none focus:border-gold w-full sm:w-56"
+                      />
                       <Filter className="w-4 h-4 text-neutral-400" />
                       <select value={orderFilter} onChange={(e) => handleOrderFilterChange(e.target.value as any)} className="border p-1.5 rounded bg-white text-neutral-700 focus:outline-none">
                         {['All', 'Pending', 'Confirmed', 'Dispatched', 'Delivered', 'Cancelled', 'Archived'].map(s => (
@@ -1950,7 +2000,7 @@ export const AdminPanel: React.FC = () => {
                               <div className="mt-3 p-3 bg-gold/5 border border-gold/20 rounded text-xs space-y-2">
                                 <p className="font-bold text-gold-dark uppercase tracking-wider text-[10px]">♻️ BUY BACK OFFER REQUEST</p>
                                 {ord.buyback_details.photo_url ? (
-                                  <img src={ord.buyback_details.photo_url} alt="Buyback photo" className="mt-1 h-32 w-full object-cover rounded border border-amber-200" onError={(e) => (e.currentTarget.style.display='none')} />
+                                  <img src={ord.buyback_details.photo_url} alt="Buyback photo" onClick={() => setFullscreenImage(ord.buyback_details!.photo_url!)} title="Click to view full screen" className="mt-1 h-32 w-full object-cover rounded border border-amber-200 cursor-pointer hover:opacity-90 transition-opacity" onError={(e) => (e.currentTarget.style.display='none')} />
                                 ) : (
                                   <p className="text-neutral-400 text-[10px]">No photo uploaded</p>
                                 )}
@@ -2095,7 +2145,7 @@ export const AdminPanel: React.FC = () => {
                           <div className="mt-2 p-3 bg-gold/5 border border-gold/20 rounded text-xs space-y-2">
                             <p className="font-bold text-gold-dark uppercase tracking-wider text-[10px]">♻️ BUY BACK OFFER REQUEST</p>
                             {ord.buyback_details.photo_url ? (
-                              <img src={ord.buyback_details.photo_url} alt="Buyback photo" className="mt-1 h-32 w-full object-cover rounded border border-amber-200" onError={(e) => (e.currentTarget.style.display='none')} />
+                              <img src={ord.buyback_details.photo_url} alt="Buyback photo" onClick={() => setFullscreenImage(ord.buyback_details!.photo_url!)} title="Click to view full screen" className="mt-1 h-32 w-full object-cover rounded border border-amber-200 cursor-pointer hover:opacity-90 transition-opacity" onError={(e) => (e.currentTarget.style.display='none')} />
                             ) : (
                               <p className="text-neutral-400 text-[10px]">No photo uploaded</p>
                             )}
@@ -2606,7 +2656,28 @@ export const AdminPanel: React.FC = () => {
 
       {/* ── REJECT MODAL ── */}
       <AnimatePresence>
-        {rejectModalOrder && (
+        {fullscreenImage && (
+        <div
+          className="fixed inset-0 z-[9999] bg-black/90 flex items-center justify-center p-4 cursor-pointer"
+          onClick={() => setFullscreenImage(null)}
+        >
+          <button
+            onClick={() => setFullscreenImage(null)}
+            className="absolute top-4 right-4 bg-white/10 hover:bg-white/20 text-white rounded-full p-2.5 transition-colors cursor-pointer"
+            title="Close"
+          >
+            <X className="w-6 h-6" />
+          </button>
+          <img
+            src={fullscreenImage}
+            alt="Full screen preview"
+            className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+
+      {rejectModalOrder && (
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
               className="bg-white rounded-2xl w-full max-w-md border p-6 shadow-2xl space-y-4">
