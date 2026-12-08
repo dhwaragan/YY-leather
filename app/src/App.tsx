@@ -204,14 +204,14 @@ const AppCore: React.FC = () => {
             </button>
           </div>
           <h1 className="font-serif text-3xl font-bold text-white tracking-wide uppercase">
-            {maintenanceTitle || "We'll Be Back Soon"}
+            {"Temporarily Closed"}
           </h1>
           <div className="w-12 h-0.5 bg-gold mx-auto"></div>
           <p className="text-white/70 text-sm leading-relaxed font-body">
-            {maintenanceMessage || "We're currently updating our store. Please check back shortly."}
+            {"Our website is closed for a few days due to scheduled work. We will reopen in a few days."}
           </p>
           <p className="text-gold text-xs uppercase tracking-widest font-bold">
-            Thank you for your patience
+            Thank you for your patience & support
           </p>
         </div>
         <div className="absolute bottom-6 text-[9px] text-white/40 uppercase tracking-widest">
